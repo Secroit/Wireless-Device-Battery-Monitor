@@ -251,7 +251,12 @@ fn hidiocsoutput(len: usize) -> u64 {
 
 fn ioctl_buf(fd: i32, req: u64, buf: &mut [u8]) -> Option<usize> {
     let r = unsafe { libc::ioctl(fd, req as _, buf.as_mut_ptr()) };
-    (r >= 0).then_some(r as usize)
+    if r < 0 {
+        let e = std::io::Error::last_os_error();
+        crate::util::debug_log(|| format!("hidraw ioctl {req:#x} (report {:02X}, {} bytes) failed: {e}", buf.first().copied().unwrap_or(0), buf.len()));
+        return None;
+    }
+    Some(r as usize)
 }
 
 fn open_node(path: &str, flags: i32) -> Result<OwnedFd, i32> {
@@ -298,7 +303,11 @@ fn read_matching_report<T>(timeout_ms: u64, mut read: impl FnMut(u32) -> Option<
 
 impl HidDev {
     fn open_with(c: &HidColl, flags: i32, overlapped: bool) -> Result<Self, OpenFailure> {
-        let fd = open_node(&c.path, flags).map_err(|e| match e {
+        crate::util::debug_log(|| format!("open {:04X}:{:04X} {:04X}:{:04X} {}", c.vid, c.pid, c.usage_page, c.usage_id, c.path));
+        let fd = open_node(&c.path, flags).map_err(|e| {
+            crate::util::debug_log(|| format!("  open failed: {}", std::io::Error::from_raw_os_error(e)));
+            e
+        }).map_err(|e| match e {
             libc::EACCES | libc::EPERM | libc::EBUSY => {
                 permission_hint(&c.path);
                 OpenFailure::Held
@@ -383,6 +392,7 @@ impl HidDev {
             }
             let e = std::io::Error::last_os_error().raw_os_error();
             if e != Some(libc::EAGAIN) || end.passed() {
+                crate::util::debug_log(|| format!("  write of report {:02X} ({} bytes) failed: {}", buf[0], buf.len(), std::io::Error::from_raw_os_error(e.unwrap_or(0))));
                 return if e == Some(libc::ETIMEDOUT) { WriteStatus::Unconfirmed } else { WriteStatus::NotSent };
             }
             crate::util::sleep_ms(2);
