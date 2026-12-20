@@ -2,7 +2,8 @@
 //! mice VAXEE builds for Pulsar (eS Xlite, eS FS-1) on their "Pulsar eS LINK Dongle" (3710:5602).
 //! That dongle has VAXEE's layout exactly: interface 1, vendor collection FF05:0001 with the
 //! 63-byte feature report 0E (descriptor sent by an eS Xlite owner, 2026-12-20). On its cable the
-//! eS Xlite is 3710:9604 ("Pulsar eS Xlite"). Both connections share one key, so the history goes
+//! eS Xlite is 3710:9604 ("Pulsar eS Xlite"), with the very same descriptors (interfaces 0 and 1,
+//! byte for byte). Both connections share one key, so the history goes
 //! on when the cable is plugged in or out, and the dongle borrows the name the cable reports.
 //!
 //! Protocol of the public VAXEE Control Center, as documented by OpenMouse mouse-protocol
