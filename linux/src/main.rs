@@ -18,6 +18,9 @@ use batteryhub::notify::Notifier;
 use batteryhub::status::{self, StatusFile};
 use batteryhub::{config, install, upower};
 
+/// Bumped with every Linux build handed out, so `batteryhubd --version` tells them apart.
+const LINUX_BUILD: u32 = 4;
+
 static STOP: AtomicBool = AtomicBool::new(false);
 static REFRESH: AtomicBool = AtomicBool::new(false);
 
@@ -239,6 +242,7 @@ fn refresh() -> bool {
 }
 
 fn one_shot_json() {
+    batteryhub::util::debug_log(|| format!("batteryhubd {} build {LINUX_BUILD}", install::VERSION));
     let mut list = device::poll_all_devices();
     list.extend(upower::poll(&list));
     apply_config(&mut list);
@@ -269,7 +273,7 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        Some("--version") | Some("-V") => println!("batteryhubd {} (BatteryHub for Linux)", install::VERSION),
+        Some("--version") | Some("-V") => println!("batteryhubd {} build {LINUX_BUILD} (BatteryHub for Linux)", install::VERSION),
         _ => {
             eprintln!("usage: batteryhubd [run | status | refresh | json | dump | set KEY VALUE | --version]");
             std::process::exit(2);
