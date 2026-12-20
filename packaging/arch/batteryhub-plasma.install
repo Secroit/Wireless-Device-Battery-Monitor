@@ -1,0 +1,21 @@
+post_install() {
+  udevadm control --reload-rules 2>/dev/null
+  udevadm trigger --subsystem-match=hidraw --subsystem-match=tty 2>/dev/null
+  cat <<'MSG'
+==> BatteryHub: start the service as your user (not root):
+      systemctl --user enable --now batteryhubd
+    then right-click the panel -> "Add or Manage Widgets..." -> "BatteryHub".
+    Replug your receivers once (or reboot) so the new udev permissions apply.
+MSG
+}
+
+post_upgrade() {
+  udevadm control --reload-rules 2>/dev/null
+  udevadm trigger --subsystem-match=hidraw --subsystem-match=tty 2>/dev/null
+  echo "==> BatteryHub: restart the service as your user: systemctl --user restart batteryhubd"
+  echo "    and reload Plasma's widgets (log out and in, or: systemctl --user restart plasma-plasmashell)."
+}
+
+post_remove() {
+  udevadm control --reload-rules 2>/dev/null
+}

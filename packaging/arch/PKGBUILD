@@ -1,0 +1,64 @@
+# BatteryHub for Linux (CachyOS / Arch Linux, KDE Plasma 6)
+#
+# Build and install from this checkout:
+#     cd packaging/arch && makepkg -si
+# then once, as your user:
+#     systemctl --user enable --now batteryhubd
+# and add the "BatteryHub" widget to your panel (right-click the panel -> Add or Manage Widgets).
+pkgname=batteryhub-plasma
+pkgver=2.9.0
+pkgrel=1
+pkgdesc="Battery levels of wireless mice, headsets, keyboards and controllers on the KDE Plasma panel (BatteryHub for Linux)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/ferloom/Wireless-Device-Battery-Monitor"
+license=('GPL-3.0-or-later')
+depends=('gcc-libs' 'glibc' 'upower' 'plasma-workspace')
+makedepends=('cargo')
+optdepends=('bluez: battery levels of Bluetooth devices'
+            'xpadneo-dkms: battery of Xbox controllers over Bluetooth'
+            'xone-dkms: battery of Xbox controllers and headsets on the wireless adapter')
+install=batteryhub-plasma.install
+options=('!lto' '!debug')
+
+# The repository this PKGBUILD lives in (packaging/arch -> repository root).
+_src="$(realpath "${startdir}/../..")"
+
+pkgver() {
+  tr -d '[:space:]' < "${_src}/VERSION"
+}
+
+prepare() {
+  cd "${_src}/linux"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${_src}/linux"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  # CachyOS' makepkg.conf already tunes RUSTFLAGS for your CPU level (x86-64-v3 / v4 / znver4).
+  cargo build --frozen --release --bin batteryhubd
+}
+
+check() {
+  cd "${_src}/linux"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cargo test --frozen --release --lib
+}
+
+package() {
+  install -Dm755 "${srcdir}/target/release/batteryhubd" "${pkgdir}/usr/bin/batteryhubd"
+  install -Dm644 "${_src}/packaging/batteryhubd.service" "${pkgdir}/usr/lib/systemd/user/batteryhubd.service"
+  install -Dm644 "${_src}/packaging/70-batteryhub.rules" "${pkgdir}/usr/lib/udev/rules.d/70-batteryhub.rules"
+  install -Dm644 "${_src}/packaging/batteryhub.desktop" "${pkgdir}/usr/share/applications/batteryhub.desktop"
+
+  local plasmoid="${pkgdir}/usr/share/plasma/plasmoids/org.batteryhub.monitor"
+  install -d "${plasmoid}"
+  cp -r "${_src}/plasma/org.batteryhub.monitor/." "${plasmoid}/"
+  find "${plasmoid}" -type f -exec chmod 644 {} +
+
+  install -Dm644 "${_src}/linux/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  install -Dm644 "${_src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

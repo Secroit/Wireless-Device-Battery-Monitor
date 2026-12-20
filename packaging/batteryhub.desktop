@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=BatteryHub
+Comment=Battery levels of wireless devices
+Icon=battery-good
+Exec=batteryhubd refresh
+NoDisplay=true

@@ -23,6 +23,9 @@ in <b>under 1 MB of RAM</b> and under half a second of CPU time a minute.
 <img src="res/screenshot-taskbar.png" width="402" alt="BatteryHub on the Windows 11 taskbar next to the notification area: headset 72%, mouse 71%">
 </p>
 
+> [!NOTE]
+> **Linux (CachyOS / Arch, KDE Plasma 6):** see [linux/README.md](linux/README.md). It is a daemon plus a Plasma panel widget, built from the same device drivers.
+
 <p align="center"><b>Questions, ideas or help: join the <a href="https://discord.gg/aVp2E7a9tb">BatteryHub Discord</a>.</b></p>
 
 > [!CAUTION]

@@ -1,0 +1,10 @@
+[package]
+name = "windows"
+version = "0.0.0-linux-shim"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Tiny Linux stand-in for the few Win32 calls a handful of shared BatteryHub HID drivers make"
+publish = false
+
+[lib]
+path = "src/lib.rs"
