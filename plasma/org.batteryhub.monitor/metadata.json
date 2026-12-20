@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [
+            { "Name": "BatteryHub contributors" }
+        ],
+        "Category": "System Information",
+        "Description": "Battery levels of your wireless mouse, headset, keyboard and controller on the panel",
+        "Icon": "battery-good",
+        "Id": "org.batteryhub.monitor",
+        "License": "GPL-3.0-or-later",
+        "Name": "BatteryHub",
+        "Version": "0.1.0",
+        "Website": "https://github.com/ferloom/Wireless-Device-Battery-Monitor"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

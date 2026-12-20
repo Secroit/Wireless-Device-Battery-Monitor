@@ -1,0 +1,21 @@
+name: Linux
+on:
+  push:
+    paths: ["linux/**", "src/drivers/**", "src/device.rs", "src/history.rs", "src/stats.rs", "plasma/**", ".github/workflows/linux.yml"]
+  pull_request:
+    paths: ["linux/**", "src/drivers/**", "src/device.rs", "src/history.rs", "src/stats.rs", "plasma/**"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        working-directory: linux
+        run: cargo build --locked --release
+      - name: Unit tests (upstream driver tests included)
+        working-directory: linux
+        run: cargo test --locked --lib
+      - name: Emulated device end to end
+        working-directory: linux
+        run: python3 tests/emulate_msi.py target/release/batteryhubd

@@ -3,3 +3,4 @@
 /addons/*/target/
 # Built setup files: upload them to a GitHub release instead of committing them.
 /release/
+/linux/target/

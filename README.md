@@ -48,6 +48,9 @@ in <b>about 1.5 MB of RAM</b> without add-ons.
 </p>
 </details>
 
+> [!NOTE]
+> **Linux (CachyOS / Arch, KDE Plasma 6):** see [linux/README.md](linux/README.md). It is a daemon plus a Plasma panel widget, built from the same device drivers.
+
 <p align="center"><b>Questions, ideas or help: join the <a href="https://discord.gg/aVp2E7a9tb">BatteryHub Discord</a>.</b></p>
 
 > [!CAUTION]
