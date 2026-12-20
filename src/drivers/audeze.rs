@@ -78,15 +78,26 @@ pub fn take_battery(stream: &mut Vec<u8>) -> Option<Option<i32>> {
 
 pub(crate) fn read(c: &HidColl) -> Option<i32> {
     let d = HidDev::open(c)?;
-    for _ in 0..ATTEMPTS {
+    d.flush();
+    for attempt in 0..ATTEMPTS {
         if !d.write(&REQUEST) {
+            crate::util::debug_log(|| format!("audeze {}: battery request not sent", hex4(c.pid)));
             return None;
         }
         let end = Deadline::in_ms(REPLY_MS);
         let mut stream = Vec::new();
         while !end.passed() {
             sleep_ms(POLL_MS);
-            let r = d.get_input_report(0x07)?;
+            // Fetched like Audeze's app does; where the dongle refuses that (seen as a failed
+            // GET_REPORT on Linux), the replies it pushes as input reports are taken instead.
+            let r = match d.get_input_report(0x07) {
+                Some(r) => r,
+                None => match d.read(POLL_MS as u32) {
+                    Some(r) if r.first() == Some(&0x07) => r,
+                    _ => continue,
+                },
+            };
+            crate::util::debug_log(|| format!("audeze {} try {attempt}: {}", hex4(c.pid), r.iter().take(24).map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")));
             stream.extend_from_slice(fragment(&r));
             if let Some(level) = take_battery(&mut stream) {
                 return level;
@@ -130,6 +141,7 @@ pub fn poll(ctx: &mut PollContext) {
         // "Audeze Maxwell Dongle" there with the headset on and linked (2026-12-20); there the
         // headset is asked anyway, and one that is off does not answer.
         let linked = cfg!(target_os = "linux") || !hid::product_string(c).to_lowercase().contains("dongle");
+        crate::util::debug_log(|| format!("audeze {}: {} collections, linked {linked}", hex4(pid), colls.len()));
         let s = match linked.then(|| colls.iter().find_map(read)).flatten() {
             Some(level) => DeviceStatus { percent: level, ..base },
             // A silent cable leaves the dongle to answer.
