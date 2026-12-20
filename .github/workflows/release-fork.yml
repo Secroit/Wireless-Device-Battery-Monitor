@@ -1,0 +1,49 @@
+# Publishes a test build of BatteryHub for Windows 10/11 (x64 + ARM64) as a GitHub Release of this
+# fork whenever a tag like v2.9.0-pulsar-es is pushed. It uses the same build script as official
+# releases (build-release.ps1); the setups are not signed with the official release key.
+name: Fork release
+
+on:
+  push:
+    tags: ["v*-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-pc-windows-msvc
+
+      - name: Tests
+        run: cargo test --release --locked --lib --bins
+
+      - name: Build the setups (x64 and ARM64)
+        shell: pwsh
+        run: ./build-release.ps1
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $notes = @"
+          Test build of BatteryHub for Windows 10 and 11 from the fork's ``linux-kde-plasma`` branch.
+
+          **New:** Pulsar eS Xlite (and eS FS-1) on the eS LINK dongle (3710:5602) and the eS Xlite on its cable (3710:9604), one entry with one history. Also includes the Audeze Maxwell 2 fallback read.
+
+          - ``BatteryHub-Taskbar-Setup-*.exe``: normal PCs (x64)
+          - ``BatteryHub-Taskbar-Setup-*-arm64.exe``: Windows on ARM
+
+          Not signed: Windows SmartScreen shows a warning. Choose "More info", then "Run anyway".
+          "@
+          gh release create $env:TAG (Get-ChildItem release\* | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --title "BatteryHub $env:TAG (Pulsar eS Xlite test build)" --notes $notes --prerelease
