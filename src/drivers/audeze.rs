@@ -120,8 +120,11 @@ pub fn poll(ctx: &mut PollContext) {
             grace_sec: 60,
             ..Default::default()
         };
-        // "… Dongle": no headset linked (the dongle would answer its last value).
-        let linked = !hid::product_string(c).to_lowercase().contains("dongle");
+        // "… Dongle": no headset linked (the dongle would answer its last value). Linux keeps the
+        // name the dongle gave when it was plugged in, and an owner's Maxwell 2 dongle (4B29) said
+        // "Audeze Maxwell Dongle" there with the headset on and linked (2026-12-20); there the
+        // headset is asked anyway, and one that is off does not answer.
+        let linked = cfg!(target_os = "linux") || !hid::product_string(c).to_lowercase().contains("dongle");
         let s = match linked.then(|| colls.iter().find_map(read)).flatten() {
             Some(level) => DeviceStatus { percent: level, ..base },
             // A silent cable leaves the dongle to answer.
