@@ -6,9 +6,8 @@
 #![allow(dead_code, unused_imports, clippy::all)]
 
 pub mod device;
-pub mod drivers {
-    include!(concat!(env!("OUT_DIR"), "/drivers.rs"));
-}
+// The upstream driver tree, copied by build.rs (Windows-only drivers swapped for src/stubs/).
+include!(concat!(env!("OUT_DIR"), "/drivers_mod.rs"));
 pub mod hid;
 pub mod hidparse;
 pub mod upower;
@@ -62,6 +61,21 @@ pub mod install {
         pub settings_key: &'static str,
     }
     pub const TASKBAR: Edition = Edition { name: "BatteryHub", short: "Linux", settings_key: "Software\\BatteryHub\\Taskbar" };
+    /// The Windows registry's HKCU; on Linux the settings file (config.rs).
+    pub const HKCU: () = ();
+    /// One section of the settings file (the Windows edition's registry key).
+    pub struct Key(String);
+    pub fn open(_hive: (), path: &str, _write: bool) -> Option<Key> {
+        Some(Key(path.to_string()))
+    }
+    impl Key {
+        pub fn get(&self, name: &str) -> Option<String> {
+            crate::util::reg_get_string(&self.0, name)
+        }
+        pub fn delete_value(&self, name: &str) -> bool {
+            crate::util::reg_delete_value(&self.0, name)
+        }
+    }
     pub fn crc32(data: &[u8]) -> u32 {
         let mut crc = !0u32;
         for &b in data {

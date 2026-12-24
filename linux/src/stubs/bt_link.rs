@@ -22,9 +22,25 @@ const FIRST_WAIT: Duration = Duration::from_secs(4);
 /// An RFCOMM connection (not available on Linux yet).
 pub(super) struct Socket(());
 
+/// The error code an unported RFCOMM connection reports (WSAEAFNOSUPPORT, "address family not supported").
+const NOT_PORTED: i32 = 10047;
+
 impl Socket {
     pub(super) fn connect(_addr: u64, _service: u128) -> Option<Self> {
         None
+    }
+    pub(super) fn try_connect(_addr: u64, _service: u128) -> Result<Self, i32> {
+        Err(NOT_PORTED)
+    }
+    pub(super) fn send_result(&self, _data: &[u8]) -> Result<(), i32> {
+        Err(NOT_PORTED)
+    }
+    pub(super) fn recv_result(&self, _ms: u32) -> Result<Vec<u8>, i32> {
+        Err(NOT_PORTED)
+    }
+    /// Data is waiting to be read.
+    pub(super) fn waiting(&self) -> bool {
+        false
     }
     pub(super) fn send(&self, _data: &[u8]) -> bool {
         false
@@ -210,6 +226,11 @@ pub(super) fn status(container: &str, name: String, kind: DeviceKind, r: Reading
         grace_sec: 300,
         ..Default::default()
     }
+}
+
+/// Classic Bluetooth devices that are connected now (needs RFCOMM, not ported yet).
+pub(super) fn connected() -> Vec<Device> {
+    Vec::new()
 }
 
 /// Bluetooth LE address kinds (WinRT's BluetoothAddressType).

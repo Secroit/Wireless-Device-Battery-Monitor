@@ -19,7 +19,7 @@ use batteryhub::status::{self, StatusFile};
 use batteryhub::{config, install, upower};
 
 /// Bumped with every Linux build handed out, so `batteryhubd --version` tells them apart.
-const LINUX_BUILD: u32 = 4;
+const LINUX_BUILD: u32 = 5;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static REFRESH: AtomicBool = AtomicBool::new(false);

@@ -6,5 +6,8 @@ license = "GPL-3.0-or-later"
 description = "Tiny Linux stand-in for the few Win32 calls a handful of shared BatteryHub HID drivers make"
 publish = false
 
+[dependencies]
+libc = "0.2"
+
 [lib]
 path = "src/lib.rs"

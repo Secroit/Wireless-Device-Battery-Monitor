@@ -7,7 +7,7 @@ serial ports) of every vendor a BatteryHub driver talks to, and nothing else.
 import pathlib, re
 
 root = pathlib.Path(__file__).resolve().parents[2]
-src = "\n".join(p.read_text(errors="replace") for p in sorted((root / "src/drivers").glob("*.rs")))
+src = "\n".join(p.read_text(errors="replace") for p in sorted((root / "src/drivers").rglob("*.rs")))
 src += (root / "src/device.rs").read_text()
 
 vids = set()

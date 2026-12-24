@@ -2,7 +2,7 @@
 
 Battery levels of your wireless mouse, headset, keyboard and controller on the Plasma panel. This is a
 Linux port of BatteryHub. It uses the **same device protocol drivers as the Windows edition**: all
-191 files in `../src/drivers` are compiled unchanged.
+driver files in `../src/drivers` (227 in 3.0, subfolders included) are compiled unchanged.
 
 ```
 🎧 72%  🖱 71%  🎮 12%  🎧 64%        ← panel
@@ -90,7 +90,7 @@ widget, add the widget several times and set **Only these devices** in each one'
 ```sh
 cd linux
 cargo build --release
-cargo test --lib                              # 595 tests, the upstream driver tests included
+cargo test --lib                              # 759 tests, the upstream driver tests included
 python3 tests/emulate_msi.py target/release/batteryhubd
 ```
 
@@ -107,7 +107,9 @@ plasmoidviewer -a org.batteryhub.monitor
 
 ## Updating from upstream
 
-`build.rs` reads `../src/drivers/mod.rs`, so new upstream drivers are compiled automatically. A
-driver that starts using Windows APIs needs an entry in `LINUX_REPLACED` and a file in `src/stubs/`.
+`build.rs` copies the whole `../src/drivers` tree, so new upstream drivers are compiled
+automatically. A driver that starts needing Windows-only APIs either gets a Linux stand-in for
+those calls in `shims/windows` (named mutexes, timers and clocks are there), or an entry in
+`LINUX_REPLACED` and a file in `src/stubs/`.
 `src/device.rs` is a copy of `../src/device.rs` without the COM setup. Keep the two in step when
 updating. Regenerate the udev rules for new vendors with `python3 linux/tools/gen-udev-rules.py`.

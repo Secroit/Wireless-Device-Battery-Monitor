@@ -7,7 +7,7 @@
 # and add the "BatteryHub" widget to your panel (right-click the panel -> Add or Manage Widgets).
 pkgname=batteryhub-plasma
 pkgver=2.9.0
-pkgrel=4
+pkgrel=1
 pkgdesc="Battery levels of wireless mice, headsets, keyboards and controllers on the KDE Plasma panel (BatteryHub for Linux)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/ferloom/Wireless-Device-Battery-Monitor"
