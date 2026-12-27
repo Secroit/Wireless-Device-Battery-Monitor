@@ -1,4 +1,10 @@
-//! VAXEE wireless mice on their 2.4 GHz receivers (VID 3057, e.g. XE V2, #653).
+//! VAXEE wireless mice on their 2.4 GHz receivers (VID 3057, e.g. XE V2, #653), and the Pulsar eS
+//! mice VAXEE builds for Pulsar (eS Xlite, eS FS-1) on their "Pulsar eS LINK Dongle" (3710:5602).
+//! That dongle has VAXEE's layout exactly: interface 1, vendor collection FF05:0001 with the
+//! 63-byte feature report 0E (descriptor sent by an eS Xlite owner, 2026-12-20). On its cable the
+//! eS Xlite is 3710:9604 ("Pulsar eS Xlite"), with the very same descriptors (interfaces 0 and 1,
+//! byte for byte). Both connections share one key, so the history goes
+//! on when the cable is plugged in or out, and the dongle borrows the name the cable reports.
 //!
 //! Protocol of the public VAXEE Control Center, as documented by OpenMouse mouse-protocol
 //! (AGPL-3.0, github.com/OpenMouse-Project/mouse-protocol, docs/vaxee-testing.md and
@@ -18,6 +24,14 @@ use crate::hid::{self, HidColl, HidDev};
 use crate::util::{hex4, sleep_ms};
 
 const VID: u16 = 0x3057;
+/// Pulsar's VID and the eS LINK dongle of the Pulsar x VAXEE eS series.
+const PULSAR_VID: u16 = 0x3710;
+const PULSAR_ES_LINK: u16 = 0x5602;
+const PULSAR_ES_XLITE_CABLE: u16 = 0x9604;
+const PULSAR_KEY: &str = "vaxee:pulsar-es";
+
+/// The mouse's own name, as its cable reported it last ("Pulsar eS Xlite").
+static PULSAR_NAME: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 /// The receiver ids of the Control Center's list (wired ids are left out).
 /// 1011 is the ZYGEN NP-01S V2 on its cable (the original C++ BatteryHub, src/drivers/vaxee.cpp).
 const RECEIVERS: [u16; 6] = [0x0005, 0x1001, 0x1002, 0x2001, 0x2002, CABLE];
@@ -59,30 +73,61 @@ fn read(c: &HidColl) -> Option<(i32, bool)> {
     Some((steps as i32 * 5, ask(&d, CMD_CHARGING).is_some_and(|v| v != 0)))
 }
 
+/// (vid, pid, key, name when the dongle's product string names only the dongle, cable)
+fn receivers() -> impl Iterator<Item = (u16, u16, String, Option<&'static str>, bool)> {
+    RECEIVERS
+        .into_iter()
+        .map(|pid| (VID, pid, format!("vaxee:{}", hex4(pid)), None, pid == CABLE))
+        // The cable first: while it is plugged in, the dongle is not listed a second time.
+        .chain([
+            (PULSAR_VID, PULSAR_ES_XLITE_CABLE, PULSAR_KEY.to_string(), Some("Pulsar eS Xlite"), true),
+            (PULSAR_VID, PULSAR_ES_LINK, PULSAR_KEY.to_string(), Some("Pulsar eS mouse"), false),
+        ])
+}
+
 pub fn poll(ctx: &mut PollContext) {
-    for pid in RECEIVERS {
-        if ctx.is_claimed(VID, pid) {
+    for (vid, pid, key, dongle_name, cable) in receivers() {
+        if ctx.is_claimed(vid, pid) || ctx.out.iter().any(|o| o.key == key && o.connected) {
             continue;
         }
-        let colls = ctx.find(VID, pid, |c| c.page() == 0xFF05 && c.usage() == 0x0001 && c.feat_len() == 64);
+        let colls = ctx.find(vid, pid, |c| c.page() == 0xFF05 && c.usage() == 0x0001 && c.feat_len() == 64);
         if colls.is_empty() {
             continue;
         }
         let product = crate::report::clean_name(&hid::product_string(&colls[0]));
+        let remembered = PULSAR_NAME.lock().ok().and_then(|n| n.clone());
+        let name = match dongle_name {
+            // "Pulsar eS LINK Dongle" names the receiver; the eS Xlite and FS-1 share it, so the
+            // name the mouse gave on its cable is used, if it has been plugged in.
+            Some(n) if product.is_empty() || product.to_lowercase().contains("dongle") => remembered.unwrap_or_else(|| n.to_string()),
+            Some(_) => {
+                if let Ok(mut m) = PULSAR_NAME.lock() {
+                    *m = Some(product.clone());
+                }
+                product
+            }
+            None if product.is_empty() || product == "?" => "VAXEE mouse".into(),
+            None => product,
+        };
         let base = DeviceStatus {
-            key: format!("vaxee:{}", hex4(pid)),
-            name: if product.is_empty() || product == "?" { "VAXEE mouse".into() } else { product },
+            key,
+            name,
             kind: DeviceKind::Mouse,
-            via: if pid == CABLE { "USB cable" } else { "2.4 GHz receiver" }.into(),
-            hw: Some((VID, pid)),
+            via: if cable { "USB cable" } else { "2.4 GHz receiver" }.into(),
+            hw: Some((vid, pid)),
             grace_sec: 1800,
             ..Default::default()
         };
         let s = match colls.iter().find_map(read) {
             Some((percent, charging)) => DeviceStatus { percent, charging, ..base },
+            // A Pulsar cable that did not answer leaves the key to the dongle (one row per mouse).
+            None if cable && vid == PULSAR_VID => {
+                ctx.claim(vid, pid);
+                continue;
+            }
             None => DeviceStatus { connected: false, ..base },
         };
-        ctx.add(s, VID, pid);
+        ctx.add(s, vid, pid);
     }
 }
 
@@ -100,5 +145,17 @@ mod tests {
         assert_eq!(parse(&[0x0E, 0xA5, 0x0B, 0x03, 0x01, 0x00, 17], CMD_BATTERY), None); // no data
         // NP-01S V3 on 3057:2002, from its owner's capture: 50 %.
         assert_eq!(parse(&[0x0E, 0xA5, 0x0B, 0x01, 0x01, 0x0A, 0, 0], CMD_BATTERY), Some(10));
+    }
+
+    #[test]
+    fn pulsar_es_link_dongle_keeps_vaxee_keys_apart() {
+        let all: Vec<_> = receivers().collect();
+        assert!(all.iter().any(|r| r.0 == VID && r.1 == 0x1002 && r.2 == "vaxee:1002"));
+        let es = all.iter().position(|r| (r.0, r.1) == (0x3710, 0x5602)).unwrap();
+        let cable = all.iter().position(|r| (r.0, r.1) == (0x3710, 0x9604)).unwrap();
+        assert!(cable < es, "the cable is read first, so the dongle is not listed twice");
+        assert_eq!(all[es].2, PULSAR_KEY);
+        assert_eq!(all[cable].2, PULSAR_KEY);
+        assert!(all[cable].4 && !all[es].4);
     }
 }
